@@ -15,23 +15,69 @@ A production-ready TypeScript service for integrating with shipping carriers, st
 ### Directory Structure
 
 ```
-src/
-├── carriers/
-│   ├── base/               # Shared interfaces and types
-│   │   ├── carrier.interface.ts
-│   │   ├── auth.interface.ts
-│   │   └── types.ts
-│   └── ups/                # UPS-specific implementation
-│       ├── ups-carrier.ts
-│       ├── ups-auth.ts
-│       ├── ups-mapper.ts
-│       ├── ups-api-types.ts
-│       └── config.ts
-├── models/                 # Domain models with validation
-├── services/               # Orchestration layer
-├── utils/                  # Shared utilities
-├── errors/                 # Structured error classes
-└── config/                 # Environment configuration
+shipping-carrier-integration/
+├── src/
+│   ├── carriers/
+│   │   ├── base/
+│   │   │   ├── carrier.interface.ts
+│   │   │   ├── auth.interface.ts
+│   │   │   └── types.ts
+│   │   │
+│   │   └── ups/
+│   │       ├── ups-carrier.ts
+│   │       ├── ups-auth.ts
+│   │       ├── ups-api-types.ts
+│   │       ├── ups-mapper.ts
+│   │       └── config.ts
+│   │
+│   ├── config/
+│   │   └── env.ts
+│   │
+│   ├── models/
+│   │   ├── address.ts
+│   │   ├── package.ts
+│   │   ├── rate-request.ts
+│   │   ├── rate-quote.ts
+│   │   └── structured-error.ts
+│   │
+│   ├── errors/
+│   │   ├── base.error.ts
+│   │   ├── auth.error.ts
+│   │   ├── carrier.error.ts
+│   │   ├── http.error.ts
+│   │   ├── validation.error.ts
+│   │   └── index.ts
+│   │
+│   ├── services/
+│   │   └── shipping.service.ts
+│   │
+│   ├── utils/
+│   │   ├── http-client.ts
+│   │   └── validation.ts
+│   │
+│   └── index.ts
+│
+├── tests/
+│   ├── fixtures/
+│   │   ├── ups-rate-request.json
+│   │   ├── ups-rate-response.json
+│   │   └── ups-error-responses.json
+|   |   └── http.stub.ts
+│   │
+│   ├── integration/
+│   │   ├── ups-carrier.test.ts
+│   │   └── shipping-service.test.ts
+│   │
+│   └── setup.ts
+│
+├── .env.example
+├── .gitignore
+├── package.json
+├── package-lock.json
+├── tsconfig.json
+├── vitest.config.json
+└── README.md
+
 ```
 
 ## Key Design Decisions
