@@ -1,0 +1,47 @@
+{
+  "RateRequest": {
+    "Request": {
+      "TransactionReference": {
+        "CustomerContext": "Rating Request"
+      }
+    },
+    "Shipment": {
+      "Shipper": {
+        "Address": {
+          "City": "San Francisco",
+          "StateProvinceCode": "CA",
+          "PostalCode": "94105",
+          "CountryCode": "US"
+        }
+      },
+      "ShipTo": {
+        "Address": {
+          "City": "New York",
+          "StateProvinceCode": "NY",
+          "PostalCode": "10001",
+          "CountryCode": "US"
+        }
+      },
+      "ShipFrom": {
+        "Address": {
+          "City": "San Francisco",
+          "StateProvinceCode": "CA",
+          "PostalCode": "94105",
+          "CountryCode": "US"
+        }
+      },
+      "Package": {
+        "PackagingType": {
+          "Code": "02",
+          "Description": "Package"
+        },
+        "PackageWeight": {
+          "UnitOfMeasurement": {
+            "Code": "LBS"
+          },
+          "Weight": "5"
+        }
+      }
+    }
+  }
+}

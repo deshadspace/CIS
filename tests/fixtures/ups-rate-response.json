@@ -1,0 +1,51 @@
+{
+  "RateResponse": {
+    "Response": {
+      "ResponseStatus": {
+        "Code": "1",
+        "Description": "Success"
+      }
+    },
+    "RatedShipment": [
+      {
+        "Service": {
+          "Code": "03",
+          "Description": "UPS Ground"
+        },
+        "TotalCharges": {
+          "CurrencyCode": "USD",
+          "MonetaryValue": "23.45"
+        },
+        "GuaranteedDelivery": {
+          "BusinessDaysInTransit": "3"
+        }
+      },
+      {
+        "Service": {
+          "Code": "02",
+          "Description": "UPS 2nd Day Air"
+        },
+        "TotalCharges": {
+          "CurrencyCode": "USD",
+          "MonetaryValue": "45.67"
+        },
+        "GuaranteedDelivery": {
+          "BusinessDaysInTransit": "2"
+        }
+      },
+      {
+        "Service": {
+          "Code": "01",
+          "Description": "UPS Next Day Air"
+        },
+        "TotalCharges": {
+          "CurrencyCode": "USD",
+          "MonetaryValue": "78.90"
+        },
+        "GuaranteedDelivery": {
+          "BusinessDaysInTransit": "1"
+        }
+      }
+    ]
+  }
+}

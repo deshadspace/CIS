@@ -1,0 +1,54 @@
+{
+  "badRequest": {
+    "response": {
+      "errors": [
+        {
+          "code": "250003",
+          "message": "Invalid PostalCode"
+        }
+      ]
+    }
+  },
+  "unauthorized": {
+    "response": {
+      "errors": [
+        {
+          "code": "250001",
+          "message": "Invalid Authentication Information"
+        }
+      ]
+    }
+  },
+  "rateLimitExceeded": {
+    "response": {
+      "errors": [
+        {
+          "code": "429",
+          "message": "Rate Limit Exceeded"
+        }
+      ]
+    }
+  },
+  "internalServerError": {
+    "response": {
+      "errors": [
+        {
+          "code": "500",
+          "message": "Internal Server Error"
+        }
+      ]
+    }
+  },
+  "tokenResponse": {
+    "access_token": "test_access_token_12345",
+    "token_type": "Bearer",
+    "expires_in": 3600,
+    "status": "approved"
+  },
+  "expiredTokenResponse": {
+    "access_token": "expired_token",
+    "token_type": "Bearer",
+    "expires_in": -1,
+    "status": "approved"
+  }
+}
