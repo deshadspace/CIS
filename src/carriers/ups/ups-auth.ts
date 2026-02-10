@@ -1,6 +1,7 @@
 import { IAuth, OAuthToken } from '../base/auth.interface';
 import { CarrierConfig } from '../base/types';
 import { AuthError } from '../../errors';
+import { UPSTokenResponseSchema } from './ups-response-schemas';
 import axios from 'axios';
 
 /**
@@ -66,13 +67,16 @@ export class UPSAuth implements IAuth {
         }
       );
 
+      // Validate the token response structure
+      const validatedToken = UPSTokenResponseSchema.parse(response.data);
+
       this.token = {
-        access_token: response.data.access_token,
-        token_type: response.data.token_type,
-        expires_in: response.data.expires_in,
+        access_token: validatedToken.access_token,
+        token_type: validatedToken.token_type,
+        expires_in: validatedToken.expires_in,
         issued_at: Date.now(),
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.token = null;
 
       if (axios.isAxiosError(error)) {
@@ -85,8 +89,15 @@ export class UPSAuth implements IAuth {
         });
       }
 
+      // Handle Zod validation errors
+      if (error instanceof Error && error.name === 'ZodError') {
+        throw new AuthError('Invalid token response from UPS', {
+          validationError: error.message,
+        });
+      }
+
       throw new AuthError('Authentication failed', {
-        error: error.message,
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }

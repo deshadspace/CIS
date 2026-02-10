@@ -3,6 +3,7 @@ import { HttpError } from '../errors';
 
 /**
  * HTTP client wrapper with error handling
+ * Returns unknown to force validation at call sites
  */
 export class HttpClient {
   private client: AxiosInstance;
@@ -17,31 +18,40 @@ export class HttpClient {
     });
   }
 
-  async get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+  /**
+   * GET request - returns unknown to force validation
+   */
+  async get(url: string, config?: AxiosRequestConfig): Promise<unknown> {
     try {
-      const response = await this.client.get<T>(url, config);
+      const response = await this.client.get(url, config);
       return response.data;
     } catch (error) {
       throw this.handleError(error);
     }
   }
 
-  async post<T>(
+  /**
+   * POST request - returns unknown to force validation
+   */
+  async post(
     url: string,
-    data?: any,
+    data?: unknown,
     config?: AxiosRequestConfig
-  ): Promise<T> {
+  ): Promise<unknown> {
     try {
-      const response = await this.client.post<T>(url, data, config);
+      const response = await this.client.post(url, data, config);
       return response.data;
     } catch (error) {
       throw this.handleError(error);
     }
   }
 
-  async delete<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+  /**
+   * DELETE request - returns unknown to force validation
+   */
+  async delete(url: string, config?: AxiosRequestConfig): Promise<unknown> {
     try {
-      const response = await this.client.delete<T>(url, config);
+      const response = await this.client.delete(url, config);
       return response.data;
     } catch (error) {
       throw this.handleError(error);

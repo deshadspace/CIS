@@ -6,16 +6,32 @@ import { ValidationError } from '../../src/errors';
 import rateResponseFixture from '../fixtures/ups-rate-response.json';
 import errorFixtures from '../fixtures/ups-error-responses.json';
 
-// Mock axios
+// Mock axios module
 vi.mock('axios', () => {
-  const mockAxios: any = {
-    create: vi.fn(() => mockAxios),
-    post: vi.fn(),
-    get: vi.fn(),
-    delete: vi.fn(),
-    isAxiosError: vi.fn((error: any) => error?.isAxiosError === true),
+  const mockPost = vi.fn();
+  const mockGet = vi.fn();
+  const mockDelete = vi.fn();
+  const mockIsAxiosError = vi.fn((error: unknown) => {
+    return typeof error === 'object' && error !== null && 'isAxiosError' in error;
+  });
+  
+  const mockAxiosInstance = {
+    post: mockPost,
+    get: mockGet,
+    delete: mockDelete,
   };
-  return { default: mockAxios };
+  
+  const mockCreate = vi.fn(() => mockAxiosInstance);
+  
+  return {
+    default: {
+      create: mockCreate,
+      post: mockPost,
+      get: mockGet,
+      delete: mockDelete,
+      isAxiosError: mockIsAxiosError,
+    },
+  };
 });
 
 import axios from 'axios';
@@ -47,6 +63,7 @@ describe('ShippingService Integration Tests', () => {
         {
           weight: 5,
           weightUnit: 'LBS' as const,
+          dimensionUnit: 'IN' as const,
         },
       ],
     };
@@ -77,17 +94,18 @@ describe('ShippingService Integration Tests', () => {
       const invalidRequest = {
         origin: {
           city: 'San Francisco',
-          // Missing required fields
         },
       };
 
       await expect(
-        service.getRates('UPS', invalidRequest as any)
+        service.getRates('UPS', invalidRequest as RateRequest)
       ).rejects.toThrow(ValidationError);
     });
 
     it('should accept valid request', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -108,7 +126,7 @@ describe('ShippingService Integration Tests', () => {
         ...validRequest,
         origin: {
           ...validRequest.origin,
-          postalCode: '', // Empty postal code
+          postalCode: '',
         },
       };
 
@@ -125,7 +143,7 @@ describe('ShippingService Integration Tests', () => {
         ...validRequest,
         origin: {
           ...validRequest.origin,
-          country: 'USA', // Should be 2 letters
+          country: 'USA',
         },
       };
 
@@ -142,8 +160,9 @@ describe('ShippingService Integration Tests', () => {
         ...validRequest,
         packages: [
           {
-            weight: -5, // Negative weight
+            weight: -5,
             weightUnit: 'LBS' as const,
+            dimensionUnit: 'IN' as const,
           },
         ],
       };
@@ -159,7 +178,7 @@ describe('ShippingService Integration Tests', () => {
     it('should require at least one package', async () => {
       const invalidRequest = {
         ...validRequest,
-        packages: [], // No packages
+        packages: [],
       };
 
       const carrier = new UPSCarrier();
@@ -173,7 +192,9 @@ describe('ShippingService Integration Tests', () => {
 
   describe('Single Carrier Requests', () => {
     it('should get rates from specific carrier', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -203,15 +224,17 @@ describe('ShippingService Integration Tests', () => {
       try {
         await service.getRates('FEDEX', validRequest);
         expect.fail('Should have thrown error');
-      } catch (error: any) {
-        expect(error.details?.availableCarriers).toContain('UPS');
+      } catch (error) {
+        expect((error as ValidationError).details?.availableCarriers).toContain('UPS');
       }
     });
   });
 
   describe('Multi-Carrier Requests', () => {
     it('should get rates from all carriers', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -229,7 +252,9 @@ describe('ShippingService Integration Tests', () => {
     });
 
     it('should handle failures from individual carriers gracefully', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -245,7 +270,9 @@ describe('ShippingService Integration Tests', () => {
 
   describe('Response Normalization', () => {
     it('should return normalized rate quotes', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -268,7 +295,9 @@ describe('ShippingService Integration Tests', () => {
     });
 
     it('should handle quotes with different prices', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })

@@ -5,16 +5,32 @@ import { CarrierError, AuthError } from '../../src/errors';
 import rateResponseFixture from '../fixtures/ups-rate-response.json';
 import errorFixtures from '../fixtures/ups-error-responses.json';
 
-// Mock axios
+// Mock axios module
 vi.mock('axios', () => {
-  const mockAxios: any = {
-    create: vi.fn(() => mockAxios),
-    post: vi.fn(),
-    get: vi.fn(),
-    delete: vi.fn(),
-    isAxiosError: vi.fn((error: any) => error?.isAxiosError === true),
+  const mockPost = vi.fn();
+  const mockGet = vi.fn();
+  const mockDelete = vi.fn();
+  const mockIsAxiosError = vi.fn((error: unknown) => {
+    return typeof error === 'object' && error !== null && 'isAxiosError' in error;
+  });
+  
+  const mockAxiosInstance = {
+    post: mockPost,
+    get: mockGet,
+    delete: mockDelete,
   };
-  return { default: mockAxios };
+  
+  const mockCreate = vi.fn(() => mockAxiosInstance);
+  
+  return {
+    default: {
+      create: mockCreate,
+      post: mockPost,
+      get: mockGet,
+      delete: mockDelete,
+      isAxiosError: mockIsAxiosError,
+    },
+  };
 });
 
 import axios from 'axios';
@@ -47,11 +63,11 @@ describe('UPSCarrier Integration Tests', () => {
       packages: [
         {
           weight: 5,
-          weightUnit: 'LBS' as const,
+          weightUnit: 'LBS',
+          dimensionUnit: 'IN',
           length: 10,
           width: 8,
           height: 6,
-          dimensionUnit: 'IN' as const,
         },
       ],
     };
@@ -59,8 +75,9 @@ describe('UPSCarrier Integration Tests', () => {
 
   describe('Authentication', () => {
     it('should acquire OAuth token successfully', async () => {
-      // Mock token request
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -75,7 +92,9 @@ describe('UPSCarrier Integration Tests', () => {
     });
 
     it('should reuse cached token for subsequent requests', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -86,12 +105,13 @@ describe('UPSCarrier Integration Tests', () => {
       await carrier.getRates(sampleRequest);
       await carrier.getRates(sampleRequest);
 
-      // Should only authenticate once, then 2 rate requests
       expect(axios.post).toHaveBeenCalledTimes(3);
     });
 
     it('should handle authentication failure', async () => {
-      (axios.post as any).mockRejectedValueOnce({
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost.mockRejectedValueOnce({
         isAxiosError: true,
         response: {
           status: 401,
@@ -105,7 +125,9 @@ describe('UPSCarrier Integration Tests', () => {
 
   describe('Rate Request Building', () => {
     it('should build correct UPS request payload', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -115,7 +137,7 @@ describe('UPSCarrier Integration Tests', () => {
 
       await carrier.getRates(sampleRequest);
 
-      const calls = (axios.post as any).mock.calls;
+      const calls = mockPost.mock.calls;
       const rateCall = calls[1];
       const payload = rateCall[1];
 
@@ -125,7 +147,9 @@ describe('UPSCarrier Integration Tests', () => {
     });
 
     it('should use Shop option when no service level specified', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -135,7 +159,7 @@ describe('UPSCarrier Integration Tests', () => {
 
       await carrier.getRates(sampleRequest);
 
-      const calls = (axios.post as any).mock.calls;
+      const calls = mockPost.mock.calls;
       const rateCall = calls[1];
       expect(rateCall[0]).toContain('/Shop');
     });
@@ -143,7 +167,9 @@ describe('UPSCarrier Integration Tests', () => {
 
   describe('Response Parsing', () => {
     it('should parse successful rate response correctly', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -166,7 +192,9 @@ describe('UPSCarrier Integration Tests', () => {
 
   describe('Error Handling', () => {
     it('should handle 400 Bad Request errors', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -182,7 +210,9 @@ describe('UPSCarrier Integration Tests', () => {
     });
 
     it('should handle 429 Rate Limit errors', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
@@ -197,14 +227,16 @@ describe('UPSCarrier Integration Tests', () => {
       try {
         await carrier.getRates(sampleRequest);
         expect.fail('Should have thrown error');
-      } catch (error: any) {
+      } catch (error) {
         expect(error).toBeInstanceOf(CarrierError);
-        expect(error.message).toContain('Rate limit');
+        expect((error as CarrierError).message).toContain('Rate limit');
       }
     });
 
     it('should handle network timeout', async () => {
-      (axios.post as any)
+      const mockPost = axios.post as ReturnType<typeof vi.fn>;
+      
+      mockPost
         .mockResolvedValueOnce({
           data: errorFixtures.tokenResponse,
         })
