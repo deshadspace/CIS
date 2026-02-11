@@ -1,16 +1,35 @@
-# Shipping Carrier Integration Service
+ Shipping Carrier Integration Service
 
-A production-ready TypeScript service for integrating with shipping carriers, starting with UPS Rating API. Built with extensibility in mind to support multiple carriers (FedEx, USPS, DHL) and operations (rating, labeling, tracking).
+A production-ready TypeScript service for integrating with shipping carriers, starting with UPS Rating API. Built with runtime validation, strict type safety, and extensibility in mind to support multiple carriers (FedEx, USPS, DHL) and operations (rating, labeling, tracking).
 
 ## Architecture Overview
 
 ### Design Principles
 
 1. **Separation of Concerns**: Clear boundaries between authentication, request mapping, carrier communication, and domain models
-2. **Extensibility**: Plugin architecture allows adding new carriers without modifying existing code
-3. **Type Safety**: Strong TypeScript types with runtime validation using Zod
-4. **Error Handling**: Structured errors with context for debugging and user feedback
-5. **Testability**: Dependency injection and interface-based design enable comprehensive testing
+2. **Runtime Validation**: Zod schemas validate all external data at system boundaries—no type assertions or casting
+3. **Extensibility**: Plugin architecture allows adding new carriers without modifying existing code
+4. **Type Safety**: Strict TypeScript with `z.output` types ensuring defaults are properly typed
+5. **Error Handling**: Structured errors with context for debugging and user feedback
+6. **Testability**: Dependency injection and interface-based design enable comprehensive testing
+
+### Production-Grade Validation
+
+This codebase emphasizes **parsing and validation over type casting** throughout:
+
+✅ **All API responses validated** - UPS OAuth tokens and rate responses parsed with Zod schemas  
+✅ **HttpClient returns `unknown`** - Forces validation at call sites, no type assertions  
+✅ **Zero `as any` in production code** - All types derived from validated data  
+✅ **Strict TypeScript enabled** - Full type safety with `noImplicitAny`, `noUnusedLocals`  
+✅ **Two validation utilities**:
+- `validation.ts` - User input validation (throws `ValidationError`)
+- `api-validator.ts` - API response validation (throws `CarrierError`)
+
+**Key Files:**
+- `ups-response-schemas.ts` - Comprehensive Zod schemas for UPS API
+- `ups-auth.ts` - Validates OAuth token responses before use
+- `ups-carrier.ts` - Validates rate responses before mapping
+- `http-client.ts` - Returns `unknown` to force downstream validation
 
 ### Directory Structure
 
@@ -18,17 +37,19 @@ A production-ready TypeScript service for integrating with shipping carriers, st
 shipping-carrier-integration/
 ├── src/
 │   ├── carriers/
-│   │   ├── base/
+│   │   ├── base/ # Shared interfaces and types
 │   │   │   ├── carrier.interface.ts
 │   │   │   ├── auth.interface.ts
 │   │   │   └── types.ts
 │   │   │
-│   │   └── ups/
+│   │   └── ups/ # UPS-specific implementation
 │   │       ├── ups-carrier.ts
 │   │       ├── ups-auth.ts
 │   │       ├── ups-api-types.ts
 │   │       ├── ups-mapper.ts
+|   |       ├── ups-response-schemas.ts  # Zod validation schemas
 │   │       └── config.ts
+|   |       
 │   │
 │   ├── config/
 │   │   └── env.ts
@@ -53,7 +74,8 @@ shipping-carrier-integration/
 │   │
 │   ├── utils/
 │   │   ├── http-client.ts
-│   │   └── validation.ts
+│   │   └── validation.ts # User input validation
+|   |   └── api-validator.ts # API response validation
 │   │
 │   └── index.ts
 │
@@ -80,9 +102,42 @@ shipping-carrier-integration/
 
 ```
 
-## Key Design Decisions
+### Key Architecture Decisions
 
-### 1. Interface-Based Architecture
+#### 1. Validation at System Boundaries
+
+All external data is validated using Zod schemas **before** being used:
+
+```typescript
+
+// Parse and validate first
+const rawResponse = await httpClient.post(...); // Returns unknown
+const validated = UPSRateResponseSchema.parse(rawResponse);
+return mapper.toRateQuotes(validated); // Guaranteed valid
+```
+
+**Validation points:**
+- OAuth token responses (UPSAuth)
+- UPS API rate responses (UPSCarrier)
+- User input (ShippingService)
+- All domain models (Address, Package, RateRequest)
+
+#### 2. HttpClient Returns `unknown`
+
+The HttpClient intentionally returns `unknown` instead of generic types to **force** validation at call sites:
+
+```typescript
+// HttpClient signature
+async post(url: string, data?: unknown): Promise<unknown>
+
+// Callers must validate
+const raw = await httpClient.post(...);
+const validated = SomeSchema.parse(raw); // Required!
+```
+
+This prevents accidental type assertions and ensures runtime safety.
+
+#### 3. Interface-Based Architecture
 
 All carriers implement the `ICarrier` interface:
 
@@ -98,7 +153,7 @@ This enables:
 - Swapping carriers at runtime
 - Testing with mock implementations
 
-### 2. Authentication Abstraction
+#### 4. Authentication Abstraction
 
 OAuth 2.0 flow is encapsulated in `IAuth` interface:
 
@@ -115,7 +170,7 @@ The `UPSAuth` class:
 - Transparently refreshes expired tokens
 - Is completely independent of the carrier logic
 
-### 3. Request/Response Mapping
+#### 5. Request/Response Mapping
 
 The `UPSMapper` class separates:
 - Internal domain models (carrier-agnostic)
@@ -126,24 +181,52 @@ Benefits:
 - Easy to add mappers for other carriers
 - Centralized transformation logic
 
-### 4. Validation Strategy
+#### 6. Zod Output Types for Defaults
 
-Two-tier validation:
-1. **Schema validation** (Zod): Type-safe compile time + runtime checks
-2. **Business validation**: Carrier-specific rules
+When using Zod schemas with `.default()`, use `z.output` not `z.infer`:
+
+```typescript
+// Schema with default
+const AddressSchema = z.object({
+  isResidential: z.boolean().default(false),
+});
+
+//  z.output gives output type (after defaults)
+type Address = z.output<typeof AddressSchema>;
+// { isResidential: boolean }
+```
+
+This ensures TypeScript knows defaults are always present after validation.
+
+#### 7. Validation Strategy
+
+Two-tier validation with separate utilities:
+
+**1. User Input Validation** (`validation.ts`):
+- Validates user-provided data (RateRequest, etc.)
+- Throws `ValidationError` for invalid input
+- Used at service boundaries
+
+**2. API Response Validation** (`api-validator.ts`):
+- Validates external API responses
+- Throws `CarrierError` for malformed data
+- Provides helper methods for arrays and safe parsing
+
+**3. Schema validation** (Zod):
+- Type-safe compile time + runtime checks
+- Applied at all system boundaries
 
 Example:
 ```typescript
-const AddressSchema = z.object({
-  street: z.string().min(1),
-  city: z.string().min(1),
-  state: z.string().length(2).optional(),
-  postalCode: z.string().min(1),
-  country: z.string().length(2),
-});
+// User input validation
+const validatedRequest = validate(RateRequestSchema, userInput);
+
+// API response validation
+const validatedResponse = UPSRateResponseSchema.parse(apiResponse);
 ```
 
-### 5. Error Handling Hierarchy
+
+#### 8. Error Handling Hierarchy
 
 ```
 BaseError
@@ -159,9 +242,19 @@ Each error includes:
 - Context details for debugging
 - HTTP status code (when applicable)
 
-### 6. HTTP Client Wrapper
+#### 9. No Type Assertions in Production Code
+
+The codebase avoids `as any`, `as const`, and type assertions. Instead:
+- Use Zod schemas for validation
+- Return `unknown` from boundaries
+- Let TypeScript infer types from validated data
+
+**Test code** uses properly typed mocks without assertions.
+
+#### 10. HTTP Client Wrapper
 
 Custom `HttpClient` class wraps axios to:
+- Return `unknown` to force validation
 - Standardize error handling
 - Add timeout configuration
 - Convert axios errors to our error hierarchy
@@ -434,11 +527,26 @@ class ShippingService {
 
 ## Technologies Used
 
-- **TypeScript**: Type safety and better developer experience
-- **Zod**: Runtime schema validation
+- **TypeScript**: Strict type safety with full strict mode enabled
+- **Zod**: Runtime schema validation at all system boundaries
 - **Axios**: HTTP client with interceptor support
-- **Vitest**: Fast, modern test runner
+- **Vitest**: Fast, modern test runner with zero type assertions in tests
 - **dotenv**: Environment variable management
+
+## Key Differentiators
+
+This implementation prioritizes **validation over type casting**:
+- ✅ All external data validated with Zod before use
+- ✅ HttpClient returns `unknown` to force validation
+- ✅ Zero type assertions in production code
+- ✅ Strict TypeScript with no compromises
+- ✅ Separate validation utilities for different concerns
+
+**Files demonstrating this approach:**
+- `src/carriers/ups/ups-response-schemas.ts` - Comprehensive API validation schemas
+- `src/utils/http-client.ts` - Type-safe HTTP client
+- `src/utils/api-validator.ts` - Reusable validation helpers
+- `tests/integration/*.test.ts` - Properly typed tests without assertions
 
 ## License
 
